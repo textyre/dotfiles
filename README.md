@@ -1,21 +1,26 @@
 # Dotfiles
 
-This directory is the chezmoi source used by the Ansible `chezmoi` role.
+Chezmoi source for my Linux workstation configuration.
 
-Key paths:
+## Usage
 
-- `.chezmoi.toml.tmpl` generates the target user's chezmoi configuration.
-- `.chezmoidata/` contains reusable template data.
+```bash
+chezmoi init https://github.com/textyre/dotfiles.git
+chezmoi apply
+```
+
+`chezmoi init` prompts once for the color theme (`dracula` or `monochrome`).
+
+## Layout
+
+- `.chezmoi.toml.tmpl` generates the chezmoi configuration, including the theme choice.
+- `.chezmoidata/` contains reusable template data (fonts, layout, themes, per-app settings).
 - `dot_config/` maps to `~/.config/`.
-- `dot_local/` maps to `~/.local/`, including executable helpers.
-- `wallpapers/` is ignored by chezmoi and copied by the role to the user's XDG data directory.
-- `.chezmoiscripts/` contains source-controlled post-apply scripts.
+- `dot_local/` maps to `~/.local/`, including executable helpers and wallpapers.
+- `.chezmoiscripts/` contains post-apply scripts.
 - `.chezmoiignore` excludes repository-only content.
 
-The role applies this source from the project-wide `dotfiles_base_dir`; user
-creation belongs to an earlier workstation stage.
-
-For manual read-only inspection as the target user:
+## Inspection
 
 ```bash
 chezmoi status
