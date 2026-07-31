@@ -1,0 +1,147 @@
+Poll "time" {
+  initial = "--:--"
+  interval = "1s"
+  cmd = "date '+%H:%M'"
+}
+
+Poll "date_str" {
+  initial = "--- --- --"
+  interval = "60s"
+  cmd = "date '+%a %b %d'"
+}
+
+Poll "cpu" {
+  initial = "0"
+  interval = "2s"
+  cmd = "top -bn1 | grep 'Cpu(s)' | awk '{print int($2)}'"
+}
+
+Poll "memory" {
+  initial = "0"
+  interval = "3s"
+  cmd = "awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%d\", (t-a)*100/t}' /proc/meminfo"
+}
+
+Poll "network_ip" {
+  initial = "..."
+  interval = "5s"
+  cmd = "ip route get 1 2>/dev/null | awk '{print $7; exit}' || echo offline"
+}
+
+Window "bar" {
+  monitor = 0
+  windowtype = "dock"
+  stacking = "fg"
+  geometry = {
+    x = "0px"
+    y = "0px"
+    width = "100%"
+    height = "{{ add .layout.bar_pad_top .layout.bar_height .layout.bar_pad_bottom }}px"
+    anchor = "top center"
+  }
+  reserve = {
+    side = "top"
+    distance = "{{ add .layout.bar_pad_top .layout.bar_height .layout.bar_pad_bottom }}px"
+  }
+
+  Box {
+    class = "bar-container"
+    orientation = "horizontal"
+    space_evenly = false
+    halign = "fill"
+    valign = "center"
+
+    Box {
+      class = "bar-left"
+      orientation = "horizontal"
+      space_evenly = false
+      halign = "start"
+      valign = "center"
+
+      Box {
+        class = "island ws-island"
+        orientation = "horizontal"
+        space_evenly = false
+        valign = "center"
+
+        Button {
+          class = "ws active"
+          onclick = "i3-msg workspace number 1"
+          label = "1"
+        }
+
+        Button {
+          class = "ws empty"
+          onclick = "i3-msg workspace number 2"
+          label = "2"
+        }
+
+        Button {
+          class = "ws empty"
+          onclick = "i3-msg workspace number 3"
+          label = "3"
+        }
+      }
+    }
+
+    Box {
+      hexpand = true
+      space_evenly = false
+    }
+
+    Box {
+      hexpand = true
+      space_evenly = false
+    }
+
+    Box {
+      class = "island system-island"
+      orientation = "horizontal"
+      space_evenly = false
+      halign = "end"
+      valign = "center"
+
+      Label {
+        class = "sys-icon"
+        text = "{{ .font.icon_wifi }}"
+      }
+
+      Label {
+        class = "sys-val"
+        text = global("network_ip")
+      }
+
+      Label {
+        class = "sys-icon"
+        text = "{{ .font.icon_cpu }}"
+      }
+
+      Label {
+        class = "sys-val"
+        text = global("cpu").template("{cpu}%")
+      }
+
+      Label {
+        class = "sys-icon sys-icon-db"
+        text = "{{ .font.icon_database }}"
+      }
+
+      Label {
+        class = "sys-val"
+        text = global("memory").template("{memory}%")
+      }
+
+      Button {
+        class = "system-cog"
+        onclick = "~/.config/rofi/scripts/controlcenter.sh &"
+        label = "{{ .font.icon_cog }}"
+      }
+
+      Button {
+        class = "system-power"
+        onclick = "~/.config/rofi/scripts/powermenu.sh &"
+        label = "{{ .font.icon_power }}"
+      }
+    }
+  }
+}

@@ -1,27 +1,75 @@
 {{- $t := index .themes .theme_name -}}
 # ~/.config/zsh/warp.zsh — WARP-style terminal features
 
-# ---- Block Output ----
-_WARP_BORDER="{{ $t.fg_dim }}"
-_WARP_CMD="{{ $t.accent }}"
-_WARP_TIME="{{ $t.fg_dim }}"
-_WARP_SUCCESS="{{ $t.success }}"
-_WARP_ERROR="{{ $t.urgent }}"
+# ============================================================
+# Block Output — FUI ops-log
+# ============================================================
+# preexec draws a full-width EXEC divider before the command's
+# output; precmd draws a RSLT divider after it. There are no
+# side rails: zsh hooks cannot wrap a command's stdout line by
+# line (see `man zshmisc` — only preexec/precmd exist), so the
+# "block" is two rules carrying inverted chip labels, sized to
+# $COLUMNS. Palette comes from the active chezmoi theme.
+# ============================================================
+zmodload zsh/datetime 2>/dev/null   # $EPOCHREALTIME for timing
+
+_WARP_RULE="{{ $t.fg_dim }}"        # divider lines + meta text
+_WARP_CHIP_BG="{{ $t.accent }}"     # inverted chip background
+_WARP_CHIP_FG="{{ $t.bg }}"         # inverted chip text
+_WARP_OK_BG="{{ $t.accent }}"       # OK status chip background
+_WARP_OK_FG="{{ $t.bg }}"           # OK status chip text
+_WARP_ERR_BG="{{ $t.urgent }}"      # ERR status chip background
+_WARP_ERR_FG="{{ $t.fg }}"          # ERR status chip text
+
+# Full-screen / interactive programs: skip the block so the
+# divider does not tear their UI.
+_WARP_SKIP_CMDS=(vim nvim vi nano emacs less more man htop btop top watch fzf tmux ssh)
 
 _warp_cmd_start=0
-_warp_last_cmd=""
+_warp_active=0
 
 preexec() {
     _warp_cmd_start=$EPOCHREALTIME
-    _warp_last_cmd="$1"
-    print -P "%F{$_WARP_BORDER}╭─────────────────────────────────────────────────────────────────%f"
-    print -P "%F{$_WARP_BORDER}│%f %F{$_WARP_CMD}❯%f $1"
-    print -P "%F{$_WARP_BORDER}├─────────────────────────────────────────────────────────────────%f"
+
+    local -a words; words=(${(z)1})
+    local word=$words[1]
+    if (( ${_WARP_SKIP_CMDS[(Ie)$word]} )); then
+        _warp_active=0
+        return
+    fi
+    _warp_active=1
+
+    local cols=$COLUMNS
+    local rec="REC·$(printf '%04d' ${HISTCMD})"
+    local dtg_t; strftime -s dtg_t '%H:%M:%S' $EPOCHSECONDS
+    local dtg="DTG $dtg_t"
+    local w_exec=6 gap=2
+    local w_rec=$(( ${#rec} + 2 ))
+    local w_dtg=$(( ${#dtg} + 2 ))
+
+    local c_exec="%K{$_WARP_CHIP_BG}%F{$_WARP_CHIP_FG} EXEC %f%k"
+    local c_rec="%K{$_WARP_CHIP_BG}%F{$_WARP_CHIP_FG} $rec %f%k"
+    local c_dtg="%K{$_WARP_CHIP_BG}%F{$_WARP_CHIP_FG} $dtg %f%k"
+    local rc="%F{$_WARP_RULE}"
+
+    local line="$c_exec"
+    if (( cols >= w_exec + gap + w_rec + w_dtg + 6 )); then
+        local mid=$(( cols - w_exec - gap - w_rec - w_dtg ))
+        line+="${rc}${(l:gap::─:)}${c_rec}${rc}${(l:mid::─:)}${c_dtg}"
+    elif (( cols >= w_exec + gap + w_rec + 4 )); then
+        local tail=$(( cols - w_exec - gap - w_rec ))
+        line+="${rc}${(l:gap::─:)}${c_rec}${rc}${(l:tail::─:)}"
+    else
+        local tail=$(( cols - w_exec )); (( tail < 0 )) && tail=0
+        line+="${rc}${(l:tail::─:)}"
+    fi
+    print -P -- "${line}%f"
 }
 
 precmd() {
     local exit_code=$?
-    [[ -z "$_warp_last_cmd" ]] && return
+    (( _warp_active )) || return
+    _warp_active=0
 
     local duration=""
     if (( _warp_cmd_start > 0 )); then
@@ -33,23 +81,29 @@ precmd() {
         fi
     fi
 
-    local status_icon status_color
+    local st_label st_bg st_fg
     if (( exit_code == 0 )); then
-        status_icon="✓"
-        status_color="$_WARP_SUCCESS"
+        st_label="OK";  st_bg=$_WARP_OK_BG;  st_fg=$_WARP_OK_FG
     else
-        status_icon="✗ $exit_code"
-        status_color="$_WARP_ERROR"
+        st_label="ERR"; st_bg=$_WARP_ERR_BG; st_fg=$_WARP_ERR_FG
     fi
 
-    local right_info="%F{$status_color}$status_icon%f"
-    [[ -n "$duration" ]] && right_info+=" %F{$_WARP_TIME}$duration%f"
+    local meta=" │ exit $exit_code"
+    [[ -n "$duration" ]] && meta+=" │ $duration"
 
-    print -P "%F{$_WARP_BORDER}╰─────────────────────────────────────────────────────── $right_info %F{$_WARP_BORDER}─╯%f"
+    local cols=$COLUMNS
+    local w_rslt=6
+    local w_st=$(( ${#st_label} + 2 ))
+    local fill=$(( cols - w_rslt - w_st - ${#meta} ))
+    (( fill < 1 )) && fill=1
+
+    local c_rslt="%K{$_WARP_CHIP_BG}%F{$_WARP_CHIP_FG} RSLT %f%k"
+    local c_st="%K{$st_bg}%F{$st_fg} $st_label %f%k"
+    local rc="%F{$_WARP_RULE}"
+
+    print -P -- "${c_rslt}${rc}${(l:fill::─:)}${c_st}${rc}${meta}%f"
     print ""
-
     _warp_cmd_start=0
-    _warp_last_cmd=""
 }
 
 # ---- Command Palette (Ctrl+P) ----

@@ -197,4 +197,5 @@ exec_always --no-startup-id ~/.local/bin/launch-picom
 exec_always --no-startup-id sh -c 'pkill -x dunst; exec dunst'
 exec_always --no-startup-id sh -c 'pkill -x greenclip; exec greenclip daemon'
 exec_always --no-startup-id ~/.local/bin/wallpaper-restore
-exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/.local/bin/lock-screen
+exec_always --no-startup-id ~/.local/bin/wallpaper-watch-resize
+exec --no-startup-id xss-lock -- ~/.local/bin/lock-screen

@@ -20,8 +20,8 @@ detect-client-opacity = true;
 detect-rounded-corners = true;
 
 # === BLUR ===
-blur-background = true;
-blur-background-frame = true;
+blur-background = false;
+blur-background-frame = false;
 
 blur: {
   method = "{{ .picom.blur_method }}";
@@ -32,39 +32,25 @@ blur: {
 fading = false;
 
 # === ANIMATIONS (upstream picom v12+) ===
-animations = (
-  {
-    triggers = ["open", "show"];
-    preset = "appear";
-    duration = 0.2;
-  },
-  {
-    triggers = ["close", "hide"];
-    preset = "disappear";
-    duration = 0.2;
-  }
-)
+animations = ();
 
 # === WINDOW RULES ===
 rules: (
   {
-    opacity = {{ .picom.active_opacity }};
+    match = "class_g = 'Openstrap-bar'";
+    opacity = 0.92;
+    shadow = false;
+    blur-background = false;
+    corner-radius = 0;
+    animations = ();
   },
   {
-    match = "!focused";
-    opacity = {{ .picom.inactive_opacity }};
-  },
-  {
-    match = "window_type = 'dock'";
+    match = "window_type = 'dock' && class_g != 'Openstrap-bar'";
     opacity = 1;
     shadow = false;
     blur-background = false;
     corner-radius = 0;
-    animations = ({
-      triggers = ["open", "show"];
-      preset = "appear";
-      duration = 0.3;
-    });
+    animations = ();
   },
   {
     match = "window_type = 'desktop'";
