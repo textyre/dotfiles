@@ -14,14 +14,14 @@ export DISPLAY="${DISPLAY:-:0}"
 export GSK_RENDERER=cairo
 
 # Kill existing ewwii instances
-ewwii kill 2>/dev/null || true
+ewwii -c "$HOME/.config/ewwii" kill 2>/dev/null || true
 sleep 0.3
 
 # Start daemon
-ewwii daemon &
+ewwii -c "$HOME/.config/ewwii" daemon &
 sleep 0.5
 
 # Opens the bar window with floating islands
-ewwii open bar
+ewwii -c "$HOME/.config/ewwii" open bar
 
 echo "Ewwii started successfully"

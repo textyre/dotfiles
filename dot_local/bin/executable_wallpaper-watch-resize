@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Re-apply the saved feh wallpaper when X11 screen size changes.
+
+set -euo pipefail
+
+export DISPLAY="${DISPLAY:-:0}"
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
+PID_FILE="$STATE_DIR/wallpaper-watch-resize.pid"
+LOG_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/wallpaper-watch-resize.log"
+WALLPAPER_RESTORE="$HOME/.local/bin/wallpaper-restore"
+mkdir -p "$STATE_DIR"
+
+if [[ -f "$PID_FILE" ]]; then
+    old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    if [[ -n "$old_pid" ]] && kill -0 "$old_pid" 2>/dev/null; then
+        exit 0
+    fi
+fi
+
+echo "$$" > "$PID_FILE"
+trap 'rm -f "$PID_FILE"' EXIT INT TERM
+
+last_size=""
+
+log() {
+    printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG_FILE"
+}
+
+screen_size() {
+    xrandr --query 2>/dev/null | awk '/^Screen 0:/{ print $8 "x" $10; exit }' | tr -d ','
+}
+
+restore_wallpaper_after_resize() {
+    local reason="$1"
+
+    log "resize detected: $reason"
+    "$WALLPAPER_RESTORE" >> "$LOG_FILE" 2>&1 || true
+    sleep 0.4
+    "$WALLPAPER_RESTORE" >> "$LOG_FILE" 2>&1 || true
+}
+
+apply_preferred_mode() {
+    local state output preferred current
+
+    state="$(xrandr --query 2>/dev/null)" || return 0
+    output="$(awk '/ connected/{ print $1; exit }' <<<"$state")"
+    preferred="$(awk '
+        / connected/{ in_output = 1; next }
+        in_output && / disconnected/{ exit }
+        in_output && /\+/{ print $1; exit }
+    ' <<<"$state")"
+    current="$(awk '
+        / connected/{ in_output = 1; next }
+        in_output && / disconnected/{ exit }
+        in_output && /\*/{ print $1; exit }
+    ' <<<"$state")"
+
+    if [[ -n "$output" && -n "$preferred" && "$preferred" != "$current" ]]; then
+        if xrandr --output "$output" --mode "$preferred" >/dev/null 2>&1; then
+            echo changed
+        fi
+    fi
+}
+
+while true; do
+    mode_changed="$(apply_preferred_mode)"
+
+    if [[ "$mode_changed" == "changed" ]]; then
+        sleep 0.6
+        restore_wallpaper_after_resize "preferred-mode"
+    fi
+
+    size="$(screen_size)"
+
+    if [[ -n "$size" && "$size" != "$last_size" ]]; then
+        old_size="$last_size"
+        last_size="$size"
+        restore_wallpaper_after_resize "${old_size:-unknown}->$size"
+    fi
+
+    sleep 1
+done
