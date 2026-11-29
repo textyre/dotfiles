@@ -143,10 +143,6 @@ for_window [window_role="pop-up"] floating enable
 for_window [window_role="dialog"] floating enable
 for_window [window_type="dialog"] floating enable
 
-# Ewwii floating islands — prevent tiling
-for_window [title="^Ewwii - "] floating enable, border none, sticky enable
-for_window [class="ewwii"] floating enable, border none, sticky enable
-
 # === KEYBINDINGS: MEDIA ===
 bindsym XF86AudioRaiseVolume exec --no-startup-id pamixer -i 5
 bindsym XF86AudioLowerVolume exec --no-startup-id pamixer -d 5
@@ -192,7 +188,9 @@ bindsym $mod+n exec --no-startup-id thunar
 bindsym $mod+Ctrl+c exec --no-startup-id ~/.config/rofi/scripts/controlcenter.sh
 
 # === AUTOSTART ===
-exec_always --no-startup-id ~/.config/ewwii/launch.sh
+# OpenStrap Bar (textyre/openstrap-bar, installed by the bootstrap role openstrap_bar): an X11 dock
+# window that reserves its strip at the top; restarted on every i3 reload.
+exec_always --no-startup-id sh -c 'pkill -x openstrap-bar; exec openstrap-bar'
 exec_always --no-startup-id ~/.local/bin/launch-picom
 exec_always --no-startup-id sh -c 'pkill -x dunst; exec dunst'
 exec_always --no-startup-id sh -c 'pkill -x greenclip; exec greenclip daemon'
